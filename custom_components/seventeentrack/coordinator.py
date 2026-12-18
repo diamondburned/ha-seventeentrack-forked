@@ -75,7 +75,7 @@ class SeventeenTrackCoordinator(DataUpdateCoordinator[SeventeenTrackData]):
         except SeventeenTrackError as err:
             raise UpdateFailed(err) from err
 
-        v24_meta = await self.v24.async_sync_packages(list(live_packages), force=True)
+        v24_meta = await self.v24.async_sync_packages(list(live_packages))
 
         summary_dict = {}
         live_packages_dict = {}

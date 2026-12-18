@@ -149,7 +149,8 @@ async def _get_packages(call: ServiceCall) -> ServiceResponse:
             show_archived=seventeen_coordinator.show_archived
         )
     )
-    v24_meta = await seventeen_coordinator.v24.async_sync_packages(live_packages)
+    # Read persisted v2.4 cache without making extra API calls on dashboard loads
+    v24_meta = seventeen_coordinator.v24.cache
 
     return {
         "packages": [

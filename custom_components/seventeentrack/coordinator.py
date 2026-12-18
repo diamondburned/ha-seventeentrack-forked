@@ -19,6 +19,7 @@ from .const import (
     DOMAIN,
     LOGGER,
 )
+from .v24 import SeventeenTrackV24Client, V24TrackMeta
 
 type SeventeenTrackConfigEntry = ConfigEntry[SeventeenTrackCoordinator]
 
@@ -29,6 +30,7 @@ class SeventeenTrackData:
 
     summary: dict[str, dict[str, Any]]
     live_packages: dict[str, Package]
+    v24_meta: dict[str, V24TrackMeta]
 
 
 class SeventeenTrackCoordinator(DataUpdateCoordinator[SeventeenTrackData]):
@@ -55,6 +57,7 @@ class SeventeenTrackCoordinator(DataUpdateCoordinator[SeventeenTrackData]):
 
         self.show_archived = self.config_entry.options[CONF_SHOW_ARCHIVED]
         self.client = client
+        self.v24 = SeventeenTrackV24Client(hass)
 
     @override
     async def _async_update_data(self) -> SeventeenTrackData:
@@ -71,6 +74,8 @@ class SeventeenTrackCoordinator(DataUpdateCoordinator[SeventeenTrackData]):
 
         except SeventeenTrackError as err:
             raise UpdateFailed(err) from err
+
+        v24_meta = await self.v24.async_sync_packages(list(live_packages), force=True)
 
         summary_dict = {}
         live_packages_dict = {}
@@ -89,5 +94,7 @@ class SeventeenTrackCoordinator(DataUpdateCoordinator[SeventeenTrackData]):
                 summary_value["packages"].append(package)
 
         return SeventeenTrackData(
-            summary=summary_dict, live_packages=live_packages_dict
+            summary=summary_dict,
+            live_packages=live_packages_dict,
+            v24_meta=v24_meta,
         )

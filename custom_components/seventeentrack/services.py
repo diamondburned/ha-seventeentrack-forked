@@ -33,6 +33,7 @@ from .const import (
     LOGGER,
 )
 from .coordinator import SeventeenTrackConfigEntry
+from .v24 import V24TrackMeta
 
 
 class SeventeenTrackService(StrEnum):
@@ -148,10 +149,11 @@ async def _get_packages(call: ServiceCall) -> ServiceResponse:
             show_archived=seventeen_coordinator.show_archived
         )
     )
+    v24_meta = await seventeen_coordinator.v24.async_sync_packages(live_packages)
 
     return {
         "packages": [
-            _package_to_dict(package)
+            _package_to_dict(package, v24_meta.get(package.tracking_number))
             for package in live_packages
             if slugify(package.status) in package_states or package_states == []
         ]
@@ -162,6 +164,8 @@ async def _add_package(call: ServiceCall) -> None:
     """Add a new package to 17Track."""
     tracking_number = call.data[SeventeenTrackServiceArgument.PACKAGE_TRACKING_NUMBER]
     friendly_name = call.data[SeventeenTrackServiceArgument.PACKAGE_FRIENDLY_NAME]
+    first_carrier = call.data.get(SeventeenTrackServiceArgument.FIRST_CARRIER)
+    second_carrier = call.data.get(SeventeenTrackServiceArgument.SECOND_CARRIER)
 
     entry: SeventeenTrackConfigEntry = service.async_get_config_entry(
         call.hass, DOMAIN, call.data[CommonServiceArgument.CONFIG_ENTRY_ID]
@@ -173,13 +177,18 @@ async def _add_package(call: ServiceCall) -> None:
         await seventeen_coordinator.client.profile.add_package(
             tracking_number,
             friendly_name,
-            first_carrier=call.data.get(SeventeenTrackServiceArgument.FIRST_CARRIER),
-            second_carrier=call.data.get(SeventeenTrackServiceArgument.SECOND_CARRIER),
+            first_carrier=first_carrier,
+            second_carrier=second_carrier,
         )
     except (JSONDecodeError, SeventeenTrackError, TimeoutError, ValueError) as err:
         LOGGER.debug("Failed to add package to 17TRACK", exc_info=True)
         raise HomeAssistantError(f"Failed to add package to 17TRACK: {err}") from err
 
+    await seventeen_coordinator.v24.async_register_package(
+        tracking_number,
+        first_carrier=first_carrier,
+        friendly_name=friendly_name,
+    )
     await seventeen_coordinator.async_request_refresh()
 
 
@@ -199,6 +208,9 @@ async def _archive_package(call: ServiceCall) -> None:
 
 async def _set_carrier(call: ServiceCall) -> None:
     """Set the carrier of an existing package in 17Track."""
+    tracking_number = call.data[SeventeenTrackServiceArgument.PACKAGE_TRACKING_NUMBER]
+    first_carrier = call.data[SeventeenTrackServiceArgument.FIRST_CARRIER]
+
     entry: SeventeenTrackConfigEntry = service.async_get_config_entry(
         call.hass, DOMAIN, call.data[CommonServiceArgument.CONFIG_ENTRY_ID]
     )
@@ -207,19 +219,22 @@ async def _set_carrier(call: ServiceCall) -> None:
 
     try:
         await seventeen_coordinator.client.profile.set_carrier_by_tracking_number(
-            call.data[SeventeenTrackServiceArgument.PACKAGE_TRACKING_NUMBER],
-            call.data[SeventeenTrackServiceArgument.FIRST_CARRIER],
+            tracking_number,
+            first_carrier,
             call.data.get(SeventeenTrackServiceArgument.SECOND_CARRIER),
         )
     except (JSONDecodeError, SeventeenTrackError, TimeoutError, ValueError) as err:
         LOGGER.debug("Failed to set carrier in 17TRACK", exc_info=True)
         raise HomeAssistantError(f"Failed to set carrier in 17TRACK: {err}") from err
 
+    await seventeen_coordinator.v24.async_update_carrier(tracking_number, first_carrier)
     await seventeen_coordinator.async_request_refresh()
 
 
-def _package_to_dict(package: Package) -> dict[str, Any]:
-    result = {
+def _package_to_dict(
+    package: Package, v24_meta: V24TrackMeta | None = None
+) -> dict[str, Any]:
+    result: dict[str, Any] = {
         ATTR_DESTINATION_COUNTRY: package.destination_country,
         ATTR_ORIGIN_COUNTRY: package.origin_country,
         ATTR_PACKAGE_TYPE: package.package_type,
@@ -232,6 +247,25 @@ def _package_to_dict(package: Package) -> dict[str, Any]:
     }
     if timestamp := package.timestamp:
         result[ATTR_TIMESTAMP] = timestamp.isoformat()
+    if package.first_carrier:
+        result["first_carrier"] = package.first_carrier
+    if package.second_carrier:
+        result["second_carrier"] = package.second_carrier
+    if v24_meta:
+        if v24_meta.carrier_name:
+            result["carrier_name"] = v24_meta.carrier_name
+        if v24_meta.service_type:
+            result["service_type"] = v24_meta.service_type
+        if v24_meta.estimated_delivery_from:
+            result["estimated_delivery_from"] = v24_meta.estimated_delivery_from
+        if v24_meta.estimated_delivery_to:
+            result["estimated_delivery_to"] = v24_meta.estimated_delivery_to
+        if v24_meta.estimated_delivery_source:
+            result["estimated_delivery_source"] = v24_meta.estimated_delivery_source
+        if not result[ATTR_LOCATION] and v24_meta.latest_event_location:
+            result[ATTR_LOCATION] = v24_meta.latest_event_location
+        if not result[ATTR_INFO_TEXT] and v24_meta.latest_event_description:
+            result[ATTR_INFO_TEXT] = v24_meta.latest_event_description
     return result
 
 

@@ -13,6 +13,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import slugify
 
 from .const import (
+    CONF_API_KEY,
     CONF_SHOW_ARCHIVED,
     CONF_SHOW_DELIVERED,
     DEFAULT_SCAN_INTERVAL,
@@ -57,7 +58,9 @@ class SeventeenTrackCoordinator(DataUpdateCoordinator[SeventeenTrackData]):
 
         self.show_archived = self.config_entry.options[CONF_SHOW_ARCHIVED]
         self.client = client
-        self.v24 = SeventeenTrackV24Client(hass)
+        self.v24 = SeventeenTrackV24Client(
+            hass, api_key=self.config_entry.options.get(CONF_API_KEY)
+        )
 
     @override
     async def _async_update_data(self) -> SeventeenTrackData:

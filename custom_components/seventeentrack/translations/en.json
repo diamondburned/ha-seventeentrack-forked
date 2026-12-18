@@ -12,8 +12,12 @@
     "step": {
       "user": {
         "data": {
+          "api_key": "17TRACK API v2.4 key (optional)",
           "password": "Password",
           "username": "Username"
+        },
+        "data_description": {
+          "api_key": "Optional Tracking API v2.4 key (17token) for carrier-provided ETAs and carrier names. Leave blank to disable."
         }
       }
     }
@@ -50,8 +54,12 @@
     "step": {
       "init": {
         "data": {
+          "api_key": "17TRACK API v2.4 key (optional)",
           "show_archived": "Whether sensors should be created for archived packages",
           "show_delivered": "Whether sensors should be created for delivered packages"
+        },
+        "data_description": {
+          "api_key": "Optional Tracking API v2.4 key (17token) for carrier-provided ETAs and carrier names. Leave blank to disable."
         },
         "description": "Configure general settings"
       }

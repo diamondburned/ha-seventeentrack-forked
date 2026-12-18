@@ -15,8 +15,14 @@ from homeassistant.helpers.schema_config_entry_flow import (
     SchemaFlowFormStep,
     SchemaOptionsFlowHandler,
 )
+from homeassistant.helpers.selector import (
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 
 from .const import (
+    CONF_API_KEY,
     CONF_SHOW_ARCHIVED,
     CONF_SHOW_DELIVERED,
     DEFAULT_SHOW_ARCHIVED,
@@ -25,9 +31,12 @@ from .const import (
 )
 from .coordinator import SeventeenTrackConfigEntry
 
+API_KEY_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+
 CONF_SHOW = {
     probatio.Optional(CONF_SHOW_ARCHIVED, default=DEFAULT_SHOW_ARCHIVED): bool,
     probatio.Optional(CONF_SHOW_DELIVERED, default=DEFAULT_SHOW_DELIVERED): bool,
+    probatio.Optional(probatio.Secret(CONF_API_KEY)): API_KEY_SELECTOR,
 }
 
 _LOGGER = logging.getLogger(__name__)
@@ -41,6 +50,7 @@ USER_SCHEMA = probatio.Schema(
     {
         probatio.Required(CONF_USERNAME): str,
         probatio.Required(probatio.Secret(CONF_PASSWORD)): str,
+        probatio.Optional(probatio.Secret(CONF_API_KEY)): API_KEY_SELECTOR,
     }
 )
 
@@ -83,13 +93,20 @@ class SeventeenTrackConfigFlow(ConfigFlow, domain=DOMAIN):
                 await self.async_set_unique_id(account_id)
                 self._abort_if_unique_id_configured()
 
+                options: dict[str, Any] = {
+                    CONF_SHOW_ARCHIVED: DEFAULT_SHOW_ARCHIVED,
+                    CONF_SHOW_DELIVERED: DEFAULT_SHOW_DELIVERED,
+                }
+                if api_key := (user_input.get(CONF_API_KEY) or "").strip():
+                    options[CONF_API_KEY] = api_key
+
                 return self.async_create_entry(
                     title=user_input[CONF_USERNAME],
-                    data=user_input,
-                    options={
-                        CONF_SHOW_ARCHIVED: DEFAULT_SHOW_ARCHIVED,
-                        CONF_SHOW_DELIVERED: DEFAULT_SHOW_DELIVERED,
+                    data={
+                        CONF_USERNAME: user_input[CONF_USERNAME],
+                        CONF_PASSWORD: user_input[CONF_PASSWORD],
                     },
+                    options=options,
                 )
 
         return self.async_show_form(

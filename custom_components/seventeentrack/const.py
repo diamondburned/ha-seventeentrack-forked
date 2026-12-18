@@ -15,6 +15,7 @@ ATTR_STATUS = "status"
 ATTR_TRACKING_INFO_LANGUAGE = "tracking_info_language"
 ATTR_TRACKING_NUMBER = "tracking_number"
 
+CONF_API_KEY = "api_key"
 CONF_SHOW_ARCHIVED = "show_archived"
 CONF_SHOW_DELIVERED = "show_delivered"
 

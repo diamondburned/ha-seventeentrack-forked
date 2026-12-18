@@ -29,7 +29,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: SeventeenTrackConfigEntry
-) -> None:
+) -> bool:
     """Set up 17Track from a config entry."""
 
     session = async_create_clientsession(hass)
@@ -45,4 +45,20 @@ async def async_setup_entry(
     await seventeen_coordinator.async_config_entry_first_refresh()
 
     entry.runtime_data = seventeen_coordinator
+    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    return True
+
+
+async def async_unload_entry(
+    hass: HomeAssistant, entry: SeventeenTrackConfigEntry
+) -> bool:
+    """Unload a 17Track config entry."""
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def _async_update_listener(
+    hass: HomeAssistant, entry: SeventeenTrackConfigEntry
+) -> None:
+    """Reload 17Track when options (such as the v2.4 API key) change."""
+    await hass.config_entries.async_reload(entry.entry_id)

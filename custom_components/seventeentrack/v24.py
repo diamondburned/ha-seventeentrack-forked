@@ -4,13 +4,11 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import asdict, dataclass
-from pathlib import Path
 import time
 from typing import Any
 
 import aiohttp
 from pyseventeentrack.package import Package
-import yaml
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -19,7 +17,6 @@ from homeassistant.helpers.storage import Store
 from .const import LOGGER, VALUE_DELIVERED
 
 API_V24_BASE = "https://api.17track.net/track/v2.4"
-SECRET_KEY_NAME = "seventeentrack_key"
 ERR_NOT_REGISTERED = -18019902
 ERR_ALREADY_REGISTERED = -18019901
 REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=15)
@@ -69,24 +66,6 @@ class V24TrackMeta:
             return None
         known = {k: v for k, v in raw.items() if k in cls.__dataclass_fields__}
         return cls(**known)
-
-
-def _load_secret_key(config_dir: str) -> str | None:
-    """Read seventeentrack_key from HA's secrets.yaml if present."""
-    secrets_path = Path(config_dir) / "secrets.yaml"
-    if not secrets_path.is_file():
-        return None
-    try:
-        data = yaml.safe_load(secrets_path.read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError) as err:
-        LOGGER.warning("Could not read secrets.yaml for 17TRACK v2.4 key: %s", err)
-        return None
-    if not isinstance(data, dict):
-        return None
-    raw = data.get(SECRET_KEY_NAME)
-    if isinstance(raw, str) and raw.strip():
-        return raw.strip()
-    return None
 
 
 def _pkg_signature(pkg: Package) -> str:
@@ -193,10 +172,11 @@ def _merge_parsed(
 class SeventeenTrackV24Client:
     """Conservative 17TRACK Tracking API v2.4 client with persistent cache & strict call budgets."""
 
-    def __init__(self, hass: HomeAssistant) -> None:
+    def __init__(self, hass: HomeAssistant, api_key: str | None = None) -> None:
         self._hass = hass
-        self._api_key: str | None = None
-        self._key_loaded = False
+        self._api_key: str | None = (
+            api_key.strip() if isinstance(api_key, str) and api_key.strip() else None
+        )
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORAGE_KEY)
         self._store_loaded = False
         self.cache: dict[str, V24TrackMeta] = {}
@@ -214,22 +194,8 @@ class SeventeenTrackV24Client:
                             if meta:
                                 self.cache[num] = meta
             self._store_loaded = True
-
-        if not self._key_loaded:
-            self._api_key = await self._hass.async_add_executor_job(
-                _load_secret_key, self._hass.config.config_dir
-            )
-            self._key_loaded = True
             if self._api_key:
-                LOGGER.info(
-                    "17TRACK v2.4 conservative enrichment enabled via secrets.yaml (%s)",
-                    SECRET_KEY_NAME,
-                )
-            else:
-                LOGGER.debug(
-                    "17TRACK v2.4 enrichment disabled (%s not found in secrets.yaml)",
-                    SECRET_KEY_NAME,
-                )
+                LOGGER.info("17TRACK v2.4 conservative enrichment enabled via config options")
         return self._api_key
 
     async def _async_save(self) -> None:

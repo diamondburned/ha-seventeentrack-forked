@@ -1,0 +1,151 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Service is already configured",
+      "cannot_connect": "Failed to connect",
+      "invalid_auth": "Invalid authentication"
+    },
+    "error": {
+      "cannot_connect": "Failed to connect",
+      "invalid_auth": "Invalid authentication"
+    },
+    "step": {
+      "user": {
+        "data": {
+          "password": "Password",
+          "username": "Username"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "alert": {
+        "name": "Alert"
+      },
+      "delivered": {
+        "name": "Delivered"
+      },
+      "expired": {
+        "name": "Expired"
+      },
+      "in_transit": {
+        "name": "In transit"
+      },
+      "not_found": {
+        "name": "Not found"
+      },
+      "package": {
+        "name": "Package {name}"
+      },
+      "ready_to_be_picked_up": {
+        "name": "Ready to be picked up"
+      },
+      "undelivered": {
+        "name": "Undelivered"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "show_archived": "Whether sensors should be created for archived packages",
+          "show_delivered": "Whether sensors should be created for delivered packages"
+        },
+        "description": "Configure general settings"
+      }
+    }
+  },
+  "selector": {
+    "package_state": {
+      "options": {
+        "alert": "Alert",
+        "delivered": "Delivered",
+        "expired": "Expired",
+        "in_transit": "In transit",
+        "not_found": "Not found",
+        "ready_to_be_picked_up": "Ready to be picked up",
+        "undelivered": "Undelivered"
+      }
+    }
+  },
+  "services": {
+    "add_package": {
+      "description": "Adds a package using the 17TRACK API.",
+      "fields": {
+        "config_entry_id": {
+          "description": "The selected service to add the package to.",
+          "name": "17TRACK service"
+        },
+        "first_carrier": {
+          "description": "Optional numeric 17TRACK carrier code (e.g. 100003 for FedEx, 100002 for UPS, 21051 for USPS).",
+          "name": "Carrier code"
+        },
+        "package_friendly_name": {
+          "description": "The friendly name of the package to be added.",
+          "name": "Package friendly name"
+        },
+        "package_tracking_number": {
+          "description": "The package with the tracking number will be added.",
+          "name": "Package tracking number to add"
+        },
+        "second_carrier": {
+          "description": "Optional numeric 17TRACK destination carrier code.",
+          "name": "Second carrier code"
+        }
+      },
+      "name": "Add a package"
+    },
+    "archive_package": {
+      "description": "Archives a package using the 17TRACK API.",
+      "fields": {
+        "config_entry_id": {
+          "description": "The package will be archived for the selected service.",
+          "name": "17TRACK service"
+        },
+        "package_tracking_number": {
+          "description": "The package will be archived for the specified tracking number.",
+          "name": "Package tracking number"
+        }
+      },
+      "name": "Archive package"
+    },
+    "get_packages": {
+      "description": "Queries the 17TRACK API for the latest package data.",
+      "fields": {
+        "config_entry_id": {
+          "description": "The packages will be retrieved for the selected service.",
+          "name": "17TRACK service"
+        },
+        "package_state": {
+          "description": "Only return packages with the specified states. Returns all packages if not specified.",
+          "name": "Package states"
+        }
+      },
+      "name": "Get packages"
+    },
+    "set_carrier": {
+      "description": "Sets the carrier code for an existing package in 17TRACK.",
+      "fields": {
+        "config_entry_id": {
+          "description": "The 17TRACK service containing the package.",
+          "name": "17TRACK service"
+        },
+        "first_carrier": {
+          "description": "Numeric 17TRACK carrier code (e.g. 100003 for FedEx).",
+          "name": "Carrier code"
+        },
+        "package_tracking_number": {
+          "description": "The tracking number of the existing package.",
+          "name": "Package tracking number"
+        },
+        "second_carrier": {
+          "description": "Optional numeric 17TRACK destination carrier code.",
+          "name": "Second carrier code"
+        }
+      },
+      "name": "Set carrier"
+    }
+  }
+}

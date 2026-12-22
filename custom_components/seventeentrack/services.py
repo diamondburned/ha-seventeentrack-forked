@@ -43,6 +43,7 @@ class SeventeenTrackService(StrEnum):
     ADD_PACKAGE = "add_package"
     ARCHIVE_PACKAGE = "archive_package"
     SET_CARRIER = "set_carrier"
+    SET_FRIENDLY_NAME = "set_friendly_name"
 
 
 class SeventeenTrackServiceArgument(StrEnum):
@@ -131,6 +132,18 @@ SERVICE_SET_CARRIER_SCHEMA: Final = probatio.Schema(
         probatio.Optional(
             SeventeenTrackServiceArgument.SECOND_CARRIER
         ): CARRIER_CODE,
+    }
+)
+
+SERVICE_SET_FRIENDLY_NAME_SCHEMA: Final = probatio.Schema(
+    {
+        probatio.Required(CommonServiceArgument.CONFIG_ENTRY_ID): cv.string,
+        probatio.Required(
+            SeventeenTrackServiceArgument.PACKAGE_TRACKING_NUMBER
+        ): cv.string,
+        probatio.Required(
+            SeventeenTrackServiceArgument.PACKAGE_FRIENDLY_NAME
+        ): cv.string,
     }
 )
 
@@ -232,6 +245,66 @@ async def _set_carrier(call: ServiceCall) -> None:
     await seventeen_coordinator.async_request_refresh()
 
 
+async def _set_friendly_name(call: ServiceCall) -> None:
+    """Set the friendly name (label/remark) of an existing package in 17Track."""
+    tracking_number = call.data[SeventeenTrackServiceArgument.PACKAGE_TRACKING_NUMBER]
+    friendly_name = call.data[SeventeenTrackServiceArgument.PACKAGE_FRIENDLY_NAME]
+
+    entry: SeventeenTrackConfigEntry = service.async_get_config_entry(
+        call.hass, DOMAIN, call.data[CommonServiceArgument.CONFIG_ENTRY_ID]
+    )
+
+    seventeen_coordinator = entry.runtime_data
+    internal_id: str | None = None
+    if seventeen_coordinator.data and seventeen_coordinator.data.live_packages:
+        cached = seventeen_coordinator.data.live_packages.get(tracking_number)
+        if cached is None:
+            tn_upper = tracking_number.upper()
+            cached = next(
+                (
+                    pkg
+                    for pkg in seventeen_coordinator.data.live_packages.values()
+                    if pkg.tracking_number.upper() == tn_upper
+                ),
+                None,
+            )
+        if cached and cached.id:
+            internal_id = cached.id
+
+    try:
+        if not internal_id:
+            tn_upper = tracking_number.upper()
+            for show_archived in (False, True):
+                packages = await seventeen_coordinator.client.profile.packages(
+                    show_archived=show_archived
+                )
+                match = next(
+                    (
+                        pkg
+                        for pkg in packages
+                        if pkg.tracking_number.upper() == tn_upper and pkg.id
+                    ),
+                    None,
+                )
+                if match is not None:
+                    internal_id = match.id
+                    break
+        if not internal_id:
+            raise HomeAssistantError(
+                f"Package not found in 17TRACK: {tracking_number}"
+            )
+        await seventeen_coordinator.client.profile.set_friendly_name(
+            internal_id, friendly_name
+        )
+    except (JSONDecodeError, SeventeenTrackError, TimeoutError, ValueError) as err:
+        LOGGER.debug("Failed to set friendly name in 17TRACK", exc_info=True)
+        raise HomeAssistantError(
+            f"Failed to set friendly name in 17TRACK: {err}"
+        ) from err
+
+    await seventeen_coordinator.async_request_refresh()
+
+
 def _package_to_dict(
     package: Package, v24_meta: V24TrackMeta | None = None
 ) -> dict[str, Any]:
@@ -301,4 +374,11 @@ def async_setup_services(hass: HomeAssistant) -> None:
         SeventeenTrackService.SET_CARRIER,
         _set_carrier,
         schema=SERVICE_SET_CARRIER_SCHEMA,
+    )
+
+    hass.services.async_register(
+        DOMAIN,
+        SeventeenTrackService.SET_FRIENDLY_NAME,
+        _set_friendly_name,
+        schema=SERVICE_SET_FRIENDLY_NAME_SCHEMA,
     )

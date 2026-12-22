@@ -71,3 +71,19 @@ set_carrier:
       selector:
         config_entry:
           integration: seventeentrack
+
+set_friendly_name:
+  fields:
+    package_tracking_number:
+      required: true
+      selector:
+        text:
+    package_friendly_name:
+      required: true
+      selector:
+        text:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: seventeentrack

@@ -39,6 +39,9 @@
     },
     "set_carrier": {
       "service": "mdi:truck-delivery"
+    },
+    "set_friendly_name": {
+      "service": "mdi:tag-edit-outline"
     }
   }
 }
